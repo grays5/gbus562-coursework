@@ -21,3 +21,5 @@ chroma.sqlite3
 !.env.example
 *.key
 secrets.*
+API-Key.txt
+**/API-Key.txt
