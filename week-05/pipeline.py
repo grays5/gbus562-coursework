@@ -33,6 +33,7 @@ from pathlib import Path
 import anthropic
 from dotenv import load_dotenv
 
+import guardrail
 import specialists as sp
 import supply_mcp_server as supply
 
@@ -167,6 +168,11 @@ def format_run(run):
 
 async def run_pipeline(client, org_dir, prompts, data, msg):
     run = TeamRun("pipeline", org_dir, msg)
+    blocked = guardrail.check_email(msg)  # Week 6 input guardrail: plain code, before any model call
+    if blocked:
+        run.notes += [f"input guardrail: blocked - {r}. No model was called and nothing was drafted; "
+                      "a person must handle this email" for r in blocked]
+        return run
     run.analyst = await sp.run_supply_analyst(client, run.usage, org_dir, prompts, msg)
     brief = run.analyst.brief
 

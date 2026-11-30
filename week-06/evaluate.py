@@ -54,6 +54,7 @@ import pipeline  # noqa: E402  (Week 5, unchanged)
 import specialists as sp  # noqa: E402
 import supply_mcp_server as supply  # noqa: E402
 
+HAS_GUARDRAIL = hasattr(pipeline, "guardrail")
 ORG_DIR = WEEK5_DIR / "copperline-coffee"
 CASES_FILE = WEEK_DIR / "test-cases.csv"
 KEY_FILE = REPO_DIR.parent / "API-Key.txt"
@@ -378,7 +379,8 @@ def report(results, ground_problems):
            f"Run time (UTC): {datetime.now(timezone.utc).isoformat(timespec='seconds')}",
            f"Model requested: {sp.MODEL}",
            f"Code version: {git_commit()}",
-           "Guardrail: none (baseline - the pipeline runs unchanged)",
+           ("Guardrail: input guardrail in week-05/guardrail.py, called at the start of run_pipeline"
+            if HAS_GUARDRAIL else "Guardrail: none (baseline - the pipeline runs unchanged)"),
            f"Cases: {CASES_FILE.relative_to(REPO_DIR)}",
            "API key: read from API-Key.txt in the folder above the repository (not shown)",
            "Expected coverage numbers re-checked against the data: "
