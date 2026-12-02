@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-09",
+  "shift": "Custom",
+  "start": "13:00",
+  "end": "21:00",
+  "attendants": 1,
+  "priority_tasks": [
+    "Report broken equipment found on the floor walk",
+    "Organize weights in the free weight area"
+  ],
+  "notes": "One attendant called out; covering afternoon and closing."
+}

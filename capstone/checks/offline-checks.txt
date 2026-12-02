@@ -1,0 +1,44 @@
+PASS | model is claude-haiku-4-5
+PASS | key file path is the folder above the repository
+PASS | requirements list anthropic, chromadb and streamlit
+PASS | five fictional policy documents
+PASS | every document is labelled FICTIONAL
+PASS | no 'YMCA' in the tool's data, prompts or code
+PASS | no API key text in capstone files
+PASS | documents split into section chunks
+PASS | system prompt template has every required section
+PASS | Opening preset fills 5:00 AM to 9:00 AM
+PASS | custom hours, 12/24-hour times and ';' task list accepted
+PASS | bad date, end before start and bad attendants rejected
+PASS | guardrail blocks the instruction-override sample
+PASS | guardrail allows a normal request
+PASS | sample 01: opening procedure, no break, no alerts
+PASS | sample 02: morning, one attendant, 90 priority minutes, no alerts
+PASS | sample 03: unsafe equipment, repair conflict and medical out-of-scope flagged
+PASS | sample 04: 8-hour shift needs a break, closing applies, staffing and break coverage flagged
+PASS | zero attendants flagged as insufficient staffing
+PASS | excessive workload flagged
+PASS | work outside the wellness floor flagged
+PASS | Chroma database builds with every chunk
+PASS | sample 01 retrieves the opening procedure and routine tasks
+PASS | retrieval keeps at most 14 unique excerpts
+PASS | sample 03 retrieves the equipment safety procedures
+PASS | sample 04 retrieves the staffing and break guidelines
+PASS | prompt carries the code checks and excerpts
+PASS | drafted request: one model call, no format warnings
+PASS | model call uses claude-haiku-4-5 and the system prompt
+PASS | log line has exactly the seven required fields in order
+PASS | log tokens and seconds are the request totals
+PASS | log output is the task sheet shown to the user
+PASS | format checks warn about missing sections and the draft label
+PASS | API failure is reported and logged with zero tokens
+PASS | guardrail block and invalid request make no model call
+PASS | each logs one line with zero tokens and zero seconds
+PASS | log is append-only: earlier lines unchanged
+PASS | every log line is valid JSON with exactly seven fields
+PASS | append_log rejects records without the seven fields
+PASS | missing API-Key.txt raises a setup error
+PASS | setup error writes nothing to the log
+PASS | capstone/runs/log.jsonl untouched by the offline checks
+
+Passed: 42 of 42

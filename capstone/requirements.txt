@@ -1,0 +1,6 @@
+# GBUS 562 capstone: Wellness Task Sheet Assistant
+# Install from the repository root (works on a computer and in Google Colab):
+#   pip install -r capstone/requirements.txt
+anthropic>=2.4,<3      # Claude API (model claude-haiku-4-5)
+chromadb>=1.5,<2       # vector database for RAG (uses its built-in default embedding model)
+streamlit>=1.40,<2     # simple web interface (capstone/app.py)
