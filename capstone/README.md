@@ -4,7 +4,17 @@ GBUS 562 capstone. The assistant drafts an organized task sheet for one shift on
 
 The proposal is in `proposal.md`.
 
-**Status:** built and verified offline (42 of 42 checks pass, with no API calls; see `checks/offline-checks.txt`). Live testing with the Claude API has **not** been done yet, so `runs/log.jsonl` does not exist yet. The writeup and any business case figures will follow after real runs.
+**Status:**
+- **December 2:** 10 genuine requests were run in Google Colab. Their original log is `runs/log.jsonl`, which is never edited.
+- **Live testing found these problems:**
+  - overlapping tasks for one attendant
+  - two 30-minute orientations counted as 90 minutes
+  - the 11:30 AM orientation dropped although it was 90 minutes after the 10:00 AM one
+  - missing hourly floor walks
+  - wrong workload percentages
+  - `~` breaking the Markdown
+- **December 3:** the prompt, two policy documents and the code facts were made more explicit, and deterministic schedule validation was added (`schedule_checks.py`). Offline checks pass 76 of 76, with no API calls (`checks/offline-checks.txt`).
+- **Next:** the improved version has not been retested live yet. The writeup and any business case figures will follow after genuine retesting.
 
 ## What it does
 
@@ -15,7 +25,7 @@ The proposal is in `proposal.md`.
    - whether a break is required (only for shifts over 5 hours)
    - alerts for insufficient staffing, excessive workload, unsafe equipment, repair requests, medical requests and work outside the wellness floor
 3. **Retrieves policy excerpts (RAG).** The five documents in `data/` are split into sections and indexed in a local **Chroma** vector database. The tool runs one search for the shift's routine work, one for staffing and breaks, one for the opening or closing procedure when it applies, and one for each priority task and the notes. It keeps up to 14 unique excerpts.
-4. **Drafts the sheet with Claude (`claude-haiku-4-5`, one call).** The system prompt in `prompts/system_prompt.txt` sets the rules and the fixed template:
+4. **Drafts the sheet with Claude (`claude-haiku-4-5`, one call).** The code also passes facts it has already calculated: the minutes for each priority task, the requested orientation times and how far apart they are, and the hourly periods that each need a floor walk. The system prompt in `prompts/system_prompt.txt` sets the rules and the fixed template:
    - Shift Summary
    - Supervisor Alerts
    - Ranked Priority Tasks (P1/P2/P3)
@@ -24,15 +34,21 @@ The proposal is in `proposal.md`.
    - Workload Balance
    - Sources Used
    - Supervisor Review sign-off
-5. **Checks the draft's format in code:**
+5. **Checks the draft in code** (`task_sheet.check_output` and `schedule_checks.py`). Any `~` is removed first, because Markdown can turn it into strikethrough. Then the code parses the tables and checks:
    - the draft label and every section are present
    - every attendant position appears
-   - no break is scheduled when none is required, and the required break is scheduled
-   - no repair work appears
-   - every code alert is shown
-   - the sheet does not mark itself approved
+   - no repair work appears, and the sheet does not mark itself approved
+   - every code alert is shown, and every alert line uses a `[TYPE]` tag
+   - every scheduled task has an explicit Start and End time inside the shift
+   - no attendant has overlapping tasks
+   - a floor walk starts in every hourly period
+   - standard task times are used (orientation 30, floor walk 10, zone clean 30 and break 30 minutes; the Shift Handoff Note takes up to 15 minutes and ends at the shift end)
+   - every requested orientation is scheduled at its requested time, and with one attendant orientations start at least 60 minutes apart
+   - breaks appear only when required and do not overlap
+   - the Workload Balance minutes and percentages match the schedule, and no attendant has more than 60% of the task time
+   - a WORKLOAD alert the code's calculation does not support is flagged
 
-   Any problems are added to the sheet under "Automated Check Warnings".
+   Problems are listed for the supervisor under "Automated Check Warnings". Nothing else is changed automatically.
 6. **Appends exactly one JSON line** to `runs/log.jsonl`.
 
 ## Course techniques
@@ -45,9 +61,10 @@ The proposal is in `proposal.md`.
 | File | Purpose |
 |---|---|
 | `task_sheet.py` | Core logic, shared by every interface: validation, guardrail, code checks, Chroma RAG, the Claude call, output checks, run log. Also a command-line tool. |
+| `schedule_checks.py` | Deterministic schedule validation: time format, overlaps, floor walks, durations, orientations, breaks and workload arithmetic. |
 | `app.py` | Streamlit interface (form, draft view, download button). |
 | `colab_capstone.ipynb` | Google Colab notebook (for iPad). It uses the same core function. |
-| `check_offline.py` | Offline verification. It makes no API calls and writes nothing to `runs/log.jsonl`. |
+| `check_offline.py` | Offline verification and regression tests. It makes no API calls, reads `runs/log.jsonl` without changing it, and checks the file's fingerprint. |
 | `checks/offline-checks.txt` | Output of the latest offline check run. |
 | `prompts/system_prompt.txt` | System prompt and output template. |
 | `data/*.md` | Five fictional Oakridge documents: routine floor tasks, opening and closing procedures, task priority guidelines, equipment safety and reporting, staffing and break guidelines. |

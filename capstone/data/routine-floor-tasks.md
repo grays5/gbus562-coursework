@@ -1,6 +1,6 @@
 # Oakridge Wellness Center: Routine Wellness Floor Tasks
 
-FICTIONAL DOCUMENT created for a GBUS 562 class project. Oakridge Wellness Center is not a real facility. Document RT-01, version 3.
+FICTIONAL DOCUMENT created for a GBUS 562 class project. Oakridge Wellness Center is not a real facility. Document RT-01, version 4.
 
 ## Purpose and scope
 
@@ -8,7 +8,8 @@ This document lists the routine tasks wellness attendants complete on every shif
 
 ## Floor checks (every shift)
 
-- Complete a floor walk at the start of the shift and then once every hour.
+- Complete a floor walk at the start of the shift and then once every hour. A floor walk takes 10 minutes.
+- At least one floor walk must start in every 60-minute period of the shift, counted from the shift start time. For example, a 9:00 AM to 1:00 PM shift needs a floor walk starting in each of these periods: 9:00 to 10:00 AM, 10:00 to 11:00 AM, 11:00 AM to 12:00 PM and 12:00 to 1:00 PM. On the closing shift, the final floor walk at 8:45 PM counts for the last period.
 - On each floor walk, look for spills, dropped towels, weights left on the floor, blocked walkways and equipment with an "Out of Order" tag.
 - Confirm that the emergency stop clips are attached on every treadmill.
 - Log each floor walk on the Floor Check Log with the time and the attendant position (for example "Attendant 1").
@@ -42,6 +43,22 @@ This document lists the routine tasks wellness attendants complete on every shif
 - Return collars, bands, foam rollers and mats to their labelled bins.
 - Straighten benches and steppers so that walkways stay at least 3 feet wide.
 - Organizing is done at least twice per shift and at the end of every shift before handoff.
+
+## Standard task times
+
+Use these times on task sheets. Every scheduled task has a start time and an end time.
+
+| Task | Time |
+|---|---|
+| Floor walk | 10 minutes |
+| Wipe-down of high-touch surfaces | 15 minutes |
+| Restocking check | 10 minutes |
+| Organizing round | 15 minutes |
+| Detailed zone clean | 30 minutes |
+| Equipment orientation (ES-04) | 30 minutes each |
+| Shift Handoff Note | up to 15 minutes, ending at the end of the shift |
+
+One attendant does one task at a time. Tasks for the same attendant must not overlap.
 
 ## Shift handoff
 

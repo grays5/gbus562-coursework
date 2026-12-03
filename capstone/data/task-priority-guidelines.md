@@ -1,6 +1,6 @@
 # Oakridge Wellness Center: Task Priority Guidelines
 
-FICTIONAL DOCUMENT created for a GBUS 562 class project. Oakridge Wellness Center is not a real facility. Document PG-03, version 4.
+FICTIONAL DOCUMENT created for a GBUS 562 class project. Oakridge Wellness Center is not a real facility. Document PG-03, version 5.
 
 ## Priority levels
 
@@ -19,9 +19,12 @@ Every task on a task sheet has exactly one priority level.
 ## Assigning tasks to attendants
 
 - Assign tasks to positions (Attendant 1, Attendant 2), never to named people, on the draft task sheet. The supervisor fills in names after review.
-- Balance the workload: when two or more attendants are on shift, no attendant should have more than about 60% of the scheduled task time.
+- Balance the workload: when two or more attendants are on shift, no attendant should have more than 60% of the scheduled task time.
+- Workload is measured in scheduled task minutes (end time minus start time, not counting breaks). An attendant's percent of shift time is their scheduled task minutes divided by the shift length in minutes. An attendant's share of all scheduled task time is their scheduled task minutes divided by the scheduled task minutes of all attendants together.
 - One attendant must stay on the floor at all times. Do not schedule two attendants to be off the floor (for example, in the supply closet or at the laundry cart) at the same time.
-- Each member orientation takes 30 minutes for one attendant. With only one attendant on shift, schedule no more than one orientation per hour so the floor is still checked.
+- Each member orientation takes 30 minutes for one attendant. Two orientations take 60 minutes in total.
+- With only one attendant on shift, orientation start times must be at least 60 minutes apart so the floor is still checked. For example, orientations at 10:00 AM and 11:30 AM are allowed (90 minutes apart); orientations at 10:00 AM and 10:30 AM are not.
+- Schedule each requested orientation at the time the supervisor requested unless that breaks this rule.
 
 ## Supervisor-assigned priorities that conflict
 

@@ -39,6 +39,42 @@ PASS | every log line is valid JSON with exactly seven fields
 PASS | append_log rejects records without the seven fields
 PASS | missing API-Key.txt raises a setup error
 PASS | setup error writes nothing to the log
+
+--- regression checks for the problems found in live testing (no API calls)
+PASS | policy: floor walk takes 10 minutes and one starts in every 60-minute period
+PASS | policy: orientations at least 60 minutes apart, 10:00 and 11:30 AM allowed, two take 60 minutes
+PASS | policy: workload minutes and percentages are defined
+PASS | prompt: separate Start and End columns, no overlaps, no tilde, fixed workload line
+PASS | code: orientations requested at 10:00 and 11:30 AM, 2 x 30 minutes, no alert
+PASS | prompt facts: per-task minutes, 90 minutes apart, floor walk periods
+PASS | code: orientations 30 minutes apart with one attendant raise a WORKLOAD alert
+PASS | code: orientation requested outside the shift raises a CONFLICT alert
+PASS | valid opening fixture: no warnings
+PASS | valid fixture for the failed request: no warnings
+PASS | workload computed from the schedule: 80 and 95 minutes, 46% and 54%
+PASS | overlap: floor walk during an orientation is flagged
+PASS | overlap: task running into the Shift Handoff Note is flagged
+PASS | dropped 11:30 AM orientation is flagged
+PASS | wrong orientation duration (45 minutes) is flagged
+PASS | wrong floor walk duration (20 minutes) is flagged
+PASS | missing 12:00 to 1:00 PM floor walk is flagged
+PASS | wrong workload minutes and percentage are flagged with the correct numbers
+PASS | wrong share of all task time is flagged
+PASS | more than 60% of task time for one attendant is flagged
+PASS | single Time column instead of Start and End is flagged
+PASS | untagged and unsupported WORKLOAD alert is flagged
+PASS | break on a 4-hour shift is flagged
+PASS | missing required break on an 8-hour shift is flagged
+PASS | tilde is removed so Markdown cannot strike text through
+PASS | task starting before the shift is flagged
+PASS | original run log unchanged (sha256, 10 lines)
+PASS | original failed run: old checks passed it, new checks flag it
+PASS | original failed run: both overlaps and the dropped 11:30 AM orientation are named
+PASS | original runs with missing hourly floor walks are flagged (15:57:31, 16:02:44, 16:06:44)
+PASS | original run with '~' renders without it after sanitizing
+PASS | end to end: valid draft for the failed request has no warnings
+PASS | end to end: replaying the failed output shows Automated Check Warnings to the supervisor
+PASS | end to end: still one seven-field log line per request, in the temporary log
 PASS | capstone/runs/log.jsonl untouched by the offline checks
 
-Passed: 42 of 42
+Passed: 76 of 76

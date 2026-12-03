@@ -11,7 +11,8 @@ the priority tasks. The tool:
      (capstone/data) from a local Chroma vector database (RAG),
   4. asks Claude (claude-haiku-4-5) to draft the task sheet in a fixed template
      (prompt engineering: capstone/prompts/system_prompt.txt),
-  5. checks the draft's format in code, and
+  5. checks the draft in code (format, explicit start/end times, overlaps, hourly floor walks,
+     task durations, requested orientations, breaks and workload arithmetic: schedule_checks.py), and
   6. appends exactly one JSON line to capstone/runs/log.jsonl.
 
 The result is always a DRAFT. A wellness director or shift supervisor reviews and approves it.
@@ -37,6 +38,10 @@ import time
 from dataclasses import dataclass, field
 from datetime import date as date_cls, datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import schedule_checks as sc  # noqa: E402
+from schedule_checks import fmt_time, parse_time, sanitize_markdown, times_in_text  # noqa: E402,F401
 
 MODEL = "claude-haiku-4-5"  # chosen in Week 7; never silently replaced
 MAX_TOKENS = 8000
@@ -127,28 +132,6 @@ def make_client():
 
 
 # ------------------------------------------------------------------ request
-
-
-def parse_time(value):
-    """Accept '05:00', '5:00', '17:30', '5:00 AM', '5 PM'. Returns minutes after midnight."""
-    text = str(value).strip().upper().replace(".", "")
-    m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?", text)
-    if not m:
-        raise ValueError(f"time '{value}' is not in a format like 05:00 or 5:00 AM")
-    hour, minute, ampm = int(m.group(1)), int(m.group(2) or 0), m.group(3)
-    if ampm:
-        if not 1 <= hour <= 12:
-            raise ValueError(f"time '{value}' has an hour outside 1-12")
-        hour = hour % 12 + (12 if ampm == "PM" else 0)
-    if not (0 <= hour <= 23 and 0 <= minute <= 59):
-        raise ValueError(f"time '{value}' is not a valid time")
-    return hour * 60 + minute
-
-
-def fmt_time(minutes):
-    hour, minute = divmod(minutes, 60)
-    suffix = "AM" if hour < 12 else "PM"
-    return f"{(hour % 12) or 12}:{minute:02d} {suffix}"
 
 
 def normalize_request(raw):
@@ -286,14 +269,32 @@ def code_checks(request):
     joined = [t.lower() for t in items + ([request["notes"]] if request["notes"] else [])]
     p2_minutes = 0
     orientations = 0
-    for text in (t.lower() for t in items):
+    orientation_times = []
+    breakdown = []
+    for original in items:
+        text = original.lower()
         n = len(re.findall(ORIENTATION_TERMS, text)) or 0
         number = re.search(r"\b(\d+|two|three|four|five)\s+(\w+\s+)?orientations\b", text)
         if number:
             words = {"two": 2, "three": 3, "four": 4, "five": 5}
             n = int(number.group(1)) if number.group(1).isdigit() else words[number.group(1)]
+        requested = times_in_text(original) if n else []
         orientations += n
-        p2_minutes += n * ORIENTATION_MINUTES if n else DEFAULT_TASK_MINUTES
+        orientation_times += requested
+        minutes = n * ORIENTATION_MINUTES if n else DEFAULT_TASK_MINUTES
+        p2_minutes += minutes
+        if n:
+            note = f"{n} orientation(s) x {ORIENTATION_MINUTES} min = {minutes} min"
+            if requested:
+                note += ", requested start " + ", ".join(fmt_time(t) for t in requested)
+        else:
+            note = f"estimate {minutes} min"
+        breakdown.append({"task": original, "orientations": n, "minutes": minutes, "note": note})
+    orientation_times = sorted(set(orientation_times))
+    for t in orientation_times:
+        if not start <= t < end:
+            alerts.append(f"[CONFLICT] An orientation is requested at {fmt_time(t)}, outside the shift hours "
+                          f"({request['start']} to {request['end']}).")
     staff = max(attendants or 0, 1)
     capacity = (end - start) * staff * 0.5
     if items and p2_minutes > capacity:
@@ -301,7 +302,12 @@ def code_checks(request):
                       f"the attendants' shift time ({int(capacity)} minutes) (SB-05). Some tasks may need "
                       "to move to the next shift.")
     elif attendants == 1 and orientations > int(hours):
-        alerts.append(f"[WORKLOAD] {orientations} orientations with one attendant exceeds one per hour (PG-03).")
+        alerts.append(f"[WORKLOAD] {orientations} orientations with one attendant is more than one per hour (PG-03).")
+    if attendants == 1:
+        for a, b in zip(orientation_times, orientation_times[1:]):
+            if b - a < 60:
+                alerts.append(f"[WORKLOAD] Orientations requested at {fmt_time(a)} and {fmt_time(b)} are less "
+                              "than 60 minutes apart with one attendant (PG-03).")
 
     if any(re.search(UNSAFE_TERMS, t) for t in joined):
         alerts.append("[UNSAFE EQUIPMENT] The request mentions possibly unsafe or broken equipment. "
@@ -325,6 +331,13 @@ def code_checks(request):
         "break_required": break_required,
         "positions": [f"Attendant {i}" for i in range(1, (attendants or 0) + 1)] or ["Unassigned"],
         "estimated_priority_minutes": p2_minutes,
+        "task_breakdown": breakdown,
+        "orientations_requested": orientations,
+        "orientation_times": orientation_times,
+        "floor_walk_periods": [(t, min(t + 60, end)) for t in range(start, end, 60)],
+        "start_min": start,
+        "end_min": end,
+        "shift_minutes": end - start,
         "alerts": alerts,
     }
 
@@ -437,6 +450,15 @@ def build_user_message(request, checks, hits):
     req = public_request(request)
     tasks = "\n".join(f"- {t}" for t in req["priority_tasks"]) or "- None entered"
     alerts = "\n".join(f"- {a}" for a in checks["alerts"]) or "- None"
+    breakdown = "\n".join(f"- {b['task']}: {b['note']}" for b in checks["task_breakdown"]) or "- None"
+    times = checks["orientation_times"]
+    if len(times) >= 2:
+        gaps = ", ".join(f"{fmt_time(a)} and {fmt_time(b)} are {b - a} minutes apart"
+                         for a, b in zip(times, times[1:]))
+        spacing = f"{gaps}. Orientations with one attendant must start at least 60 minutes apart."
+    else:
+        spacing = "Not applicable (fewer than two timed orientations)."
+    periods = "; ".join(f"{fmt_time(a)} to {fmt_time(b)}" for a, b in checks["floor_walk_periods"])
     excerpts = "\n\n".join(
         f'<excerpt number="{h["number"]}" source="{h["source"]}" section="{h["section"]}">\n{h["text"]}\n</excerpt>'
         for h in hits
@@ -450,12 +472,15 @@ def build_user_message(request, checks, hits):
         f"Supervisor notes: {req['notes'] or 'None'}\n"
         "</shift_request>\n\n"
         "<code_checks>\n"
-        f"Shift length: {checks['hours']} hours\n"
+        f"Shift length: {checks['hours']} hours ({checks['shift_minutes']} minutes)\n"
         f"Positions: {', '.join(checks['positions'])}\n"
         f"Opening procedure applies: {'yes' if checks['opening_procedure'] else 'no'}\n"
         f"Closing procedure applies: {'yes' if checks['closing_procedure'] else 'no'}\n"
         f"Break required: {'yes, one 30-minute break per attendant between hour 2 and hour 4, not overlapping' if checks['break_required'] else 'no, do not schedule any break'}\n"
-        f"Estimated priority task time: {checks['estimated_priority_minutes']} minutes\n"
+        f"Priority task time (calculated by code; use these numbers, do not recalculate):\n{breakdown}\n"
+        f"Total priority task time: {checks['estimated_priority_minutes']} minutes\n"
+        f"Orientations requested: {checks['orientations_requested']}. Spacing: {spacing}\n"
+        f"Floor walk periods (one floor walk must start in each): {periods}\n"
         f"Alerts found by code (include all of them):\n{alerts}\n"
         "</code_checks>\n\n"
         f"<policy_excerpts>\n{excerpts}\n</policy_excerpts>\n\n"
@@ -493,10 +518,6 @@ def check_output(text, request, checks):
         if pos != "Unassigned" and pos not in text:
             warnings.append(f"{pos} does not appear on the sheet.")
     schedule = text.split("## Schedule by Attendant", 1)[-1].split("## Required Routine", 1)[0]
-    if not checks["break_required"] and re.search(r"(?im)^\|.*\b(meal )?break\b(?!fast)", schedule):
-        warnings.append("A break appears in the schedule, but the staffing policy does not require one for this shift.")
-    if checks["break_required"] and not re.search(r"(?i)\bbreak\b", schedule):
-        warnings.append("The staffing policy requires a 30-minute break, but none appears in the schedule.")
     if re.search(r"(?im)^\|.*\b(repair|fix|re-?thread)\w*\b(?!.*\b(do not|don't|never|report|tag)\b)", schedule):
         warnings.append("The schedule may contain repair work. Attendants must never repair equipment.")
     for alert in checks["alerts"]:
@@ -505,7 +526,8 @@ def check_output(text, request, checks):
             warnings.append(f"Code alert {tag} is not shown in Supervisor Alerts.")
     if re.search(r"(?i)\bapproved for use\s*\(yes/no\):\s*yes\b", text):
         warnings.append("The draft marks itself approved. Only the supervisor may approve it.")
-    return warnings
+    schedule_warnings, _ = sc.validate_schedule(text, checks)
+    return warnings + schedule_warnings
 
 
 # ------------------------------------------------------------------ run log
@@ -588,6 +610,7 @@ def generate_task_sheet(raw_request, client=None, log_path=LOG_FILE, collection=
         result.status = "error"
         result.output = "The model declined this request (stop_reason=refusal). No task sheet was drafted."
     else:
+        text = sanitize_markdown(text)
         result.warnings = check_output(text, request, checks)
         if stop == "max_tokens":
             result.warnings.append("The draft was cut off at the output token limit.")
