@@ -67,14 +67,43 @@ PASS | break on a 4-hour shift is flagged
 PASS | missing required break on an 8-hour shift is flagged
 PASS | tilde is removed so Markdown cannot strike text through
 PASS | task starting before the shift is flagged
-PASS | original run log unchanged (sha256, 10 lines)
+PASS | first 10 logged runs unchanged (sha256 of the original log)
+PASS | first 11 logged runs unchanged (sha256), the 11th is the December 3 retest
 PASS | original failed run: old checks passed it, new checks flag it
 PASS | original failed run: both overlaps and the dropped 11:30 AM orientation are named
 PASS | original runs with missing hourly floor walks are flagged (15:57:31, 16:02:44, 16:06:44)
+PASS | retest run (11th): missing 11:00 AM to 12:00 PM floor walk and 15-minute zone clean are flagged
+PASS | retest run (11th): stretched 50-minute restocking check and 35-minute organizing round are flagged
+PASS | retest run (11th): orientations, overlaps and workload math are clean
 PASS | original run with '~' renders without it after sanitizing
+
+--- schedule framework calculated in code (no API calls)
+PASS | framework feasible and passes the validator: 01-opening-two-attendants.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 01-opening-two-attendants.json
+PASS | framework feasible and passes the validator: 02-morning-one-attendant-orientations.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 02-morning-one-attendant-orientations.json
+PASS | framework feasible and passes the validator: 03-afternoon-unsafe-equipment.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 03-afternoon-unsafe-equipment.json
+PASS | framework feasible and passes the validator: 04-custom-long-shift-one-attendant.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 04-custom-long-shift-one-attendant.json
+PASS | framework feasible and passes the validator: custom 6-hour shift, 2 attendants, breaks
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: custom 6-hour shift, 2 attendants, breaks
+PASS | framework feasible and passes the validator: closing shift, 2 attendants
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: closing shift, 2 attendants
+PASS | framework feasible and passes the validator: 10-hour shift, 3 attendants
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 10-hour shift, 3 attendants
+PASS | framework leaves at least 25% open time for member service when standard times fit (sample 01)
+PASS | sample 02: standard times do not fit, shortened P3 times used, both orientations kept, open time left
+PASS | sample 03: repair request becomes P1 reporting steps, no repair row
+PASS | zero attendants: no framework rows
+PASS | flexible tasks that do not fit are not placed and raise a [WORKLOAD] alert; required routine work stays
+PASS | framework is in the prompt with its rows, workload numbers and open time
+PASS | system prompt tells the model to copy the framework rows and not fill open time
+PASS | stretched restocking check (30 minutes) is flagged
+PASS | framework rendered as a sheet has no schedule warnings
 PASS | end to end: valid draft for the failed request has no warnings
 PASS | end to end: replaying the failed output shows Automated Check Warnings to the supervisor
 PASS | end to end: still one seven-field log line per request, in the temporary log
 PASS | capstone/runs/log.jsonl untouched by the offline checks
 
-Passed: 76 of 76
+Passed: 103 of 103

@@ -41,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import schedule_checks as sc  # noqa: E402
+import schedule_plan  # noqa: E402
 from schedule_checks import fmt_time, parse_time, sanitize_markdown, times_in_text  # noqa: E402,F401
 
 MODEL = "claude-haiku-4-5"  # chosen in Week 7; never silently replaced
@@ -279,6 +280,7 @@ def code_checks(request):
             words = {"two": 2, "three": 3, "four": 4, "five": 5}
             n = int(number.group(1)) if number.group(1).isdigit() else words[number.group(1)]
         requested = times_in_text(original) if n else []
+        n = max(n, len(requested)) if n else 0
         orientations += n
         orientation_times += requested
         minutes = n * ORIENTATION_MINUTES if n else DEFAULT_TASK_MINUTES
@@ -289,7 +291,16 @@ def code_checks(request):
                 note += ", requested start " + ", ".join(fmt_time(t) for t in requested)
         else:
             note = f"estimate {minutes} min"
-        breakdown.append({"task": original, "orientations": n, "minutes": minutes, "note": note})
+        if re.search(OUT_OF_AREA_TERMS, text) or re.search(MEDICAL_TERMS, text):
+            category = "excluded"   # flagged, never scheduled
+        elif re.search(UNSAFE_TERMS, text) or re.search(REPAIR_TERMS, text):
+            category = "unsafe"     # only the P1 reporting steps are scheduled (ES-04)
+        elif n:
+            category = "orientation"
+        else:
+            category = "task"
+        breakdown.append({"task": original, "orientations": n, "minutes": minutes, "note": note,
+                          "category": category, "untimed_orientations": max(n - len(set(requested)), 0)})
     orientation_times = sorted(set(orientation_times))
     for t in orientation_times:
         if not start <= t < end:
@@ -323,7 +334,7 @@ def code_checks(request):
         alerts.append("[OUT OF SCOPE] The request mentions work outside the wellness and fitness floor "
                       "(PG-03). Do not schedule it.")
 
-    return {
+    facts = {
         "shift_label": standard or "Custom",
         "hours": round(hours, 2),
         "opening_procedure": opening,
@@ -340,6 +351,12 @@ def code_checks(request):
         "shift_minutes": end - start,
         "alerts": alerts,
     }
+    # A feasible schedule framework calculated in code (schedule_plan.py). Anything required that
+    # cannot fit adds a [WORKLOAD] alert.
+    framework = schedule_plan.build_framework(facts)
+    facts["alerts"] = alerts + framework["alerts"]
+    facts["framework"] = framework
+    return facts
 
 
 # ------------------------------------------------------------------ RAG (Chroma)
@@ -483,6 +500,7 @@ def build_user_message(request, checks, hits):
         f"Floor walk periods (one floor walk must start in each): {periods}\n"
         f"Alerts found by code (include all of them):\n{alerts}\n"
         "</code_checks>\n\n"
+        f"<schedule_framework>\n{schedule_plan.render_for_prompt(checks['framework'])}\n</schedule_framework>\n\n"
         f"<policy_excerpts>\n{excerpts}\n</policy_excerpts>\n\n"
         "Draft the task sheet for this shift using the template."
     )

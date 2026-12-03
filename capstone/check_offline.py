@@ -19,6 +19,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import schedule_checks as sc  # noqa: E402
+import schedule_plan as sp  # noqa: E402
 import task_sheet as ts  # noqa: E402
 
 RESULTS = []
@@ -143,8 +144,10 @@ None
 - Approved for use (yes/no): ____________ Date/time: ____________
 """
 
-ORIGINAL_LOG_SHA256 = "c6aef03994e6991a85ed60f03ccc69043f465363fcf1be8e4b8e0244264885eb"
+ORIGINAL_LOG_SHA256 = "c6aef03994e6991a85ed60f03ccc69043f465363fcf1be8e4b8e0244264885eb"  # first 10 lines
+ELEVEN_RUNS_SHA256 = "f87475821837b55cdde340f88810ae4f7a16df723b35897d9c8b60f170119737"   # first 11 lines
 FAILED_RUN_TIMESTAMP = "2026-12-02T16:02:00+00:00"
+RETEST_TIMESTAMP = "2026-12-03T16:13:42+00:00"
 
 
 def tags(warnings):
@@ -157,7 +160,7 @@ def warnings_for(sheet, sample_name):
 
 
 def logged_runs():
-    """The 10 original runs, read only."""
+    """The logged runs (10 original runs and the December 3 retest), read only."""
     return [json.loads(x) for x in ts.LOG_FILE.read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
@@ -261,9 +264,12 @@ def regression_checks():
     check("task starting before the shift is flagged", any("outside the shift" in x for x in w), str(w))
 
     # the 10 original logged runs (read only)
-    raw = ts.LOG_FILE.read_bytes()
-    check("original run log unchanged (sha256, 10 lines)",
-          hashlib.sha256(raw).hexdigest() == ORIGINAL_LOG_SHA256 and len(raw.splitlines()) == 10)
+    raw_lines = ts.LOG_FILE.read_bytes().splitlines(keepends=True)
+    check("first 10 logged runs unchanged (sha256 of the original log)",
+          hashlib.sha256(b"".join(raw_lines[:10])).hexdigest() == ORIGINAL_LOG_SHA256)
+    check("first 11 logged runs unchanged (sha256), the 11th is the December 3 retest",
+          len(raw_lines) >= 11 and hashlib.sha256(b"".join(raw_lines[:11])).hexdigest() == ELEVEN_RUNS_SHA256
+          and json.loads(raw_lines[10])["timestamp"] == RETEST_TIMESTAMP)
     runs = logged_runs()
     failed = next(r for r in runs if r["timestamp"] == FAILED_RUN_TIMESTAMP)
     fr, _ = ts.normalize_request(failed["input"])
@@ -285,10 +291,85 @@ def regression_checks():
     check("original runs with missing hourly floor walks are flagged (15:57:31, 16:02:44, 16:06:44)",
           {"2026-12-02T15:57:31+00:00", "2026-12-02T16:02:44+00:00", "2026-12-02T16:06:44+00:00"} <= set(missing_walks),
           str(sorted(missing_walks)))
+    retest = next(r for r in runs if r["timestamp"] == RETEST_TIMESTAMP)
+    rr, _ = ts.normalize_request(retest["input"])
+    rw = ts.check_output(ts.sanitize_markdown(retest["output"]), rr, ts.code_checks(rr))
+    check("retest run (11th): missing 11:00 AM to 12:00 PM floor walk and 15-minute zone clean are flagged",
+          any("No floor walk starts between 11:00 AM and 12:00 PM" in x for x in rw)
+          and any(x.startswith("[DURATION]") and "zone clean" in x and "15 minutes" in x for x in rw), str(rw))
+    check("retest run (11th): stretched 50-minute restocking check and 35-minute organizing round are flagged",
+          any("Restocking check' is 50 minutes" in x for x in rw) and any("Organizing round' is 35 minutes" in x for x in rw),
+          str(rw))
+    check("retest run (11th): orientations, overlaps and workload math are clean",
+          not ({"[ORIENTATION]", "[OVERLAP]", "[WORKLOAD MATH]"} & tags(rw)), str(tags(rw)))
     tilde_run = next(r for r in runs if r["timestamp"] == "2026-12-02T16:05:38+00:00")
     check("original run with '~' renders without it after sanitizing",
           "~" in tilde_run["output"] and "~" not in ts.sanitize_markdown(tilde_run["output"]))
+    framework_checks()
     return failed
+
+
+def framework_checks():
+    print("\n--- schedule framework calculated in code (no API calls)")
+    samples = ["01-opening-two-attendants.json", "02-morning-one-attendant-orientations.json",
+               "03-afternoon-unsafe-equipment.json", "04-custom-long-shift-one-attendant.json"]
+    customs = {
+        "custom 6-hour shift, 2 attendants, breaks": {"date": "2026-12-07", "shift": "Custom", "start": "10:00",
+            "end": "16:00", "attendants": 2, "priority_tasks": ["Orientation at 11:00 AM", "Deep clean rowers"]},
+        "closing shift, 2 attendants": {"date": "2026-12-07", "shift": "Closing", "attendants": 2,
+            "priority_tasks": ["Orientation at 6:00 PM", "Set up the kettlebell area"]},
+        "10-hour shift, 3 attendants": {"date": "2026-12-07", "shift": "Custom", "start": "07:00", "end": "17:00",
+            "attendants": 3, "priority_tasks": ["Two orientations for new members"]},
+    }
+    cases = {name: ts.normalize_request(load_sample(name))[0] for name in samples}
+    cases.update({name: ts.normalize_request(raw)[0] for name, raw in customs.items()})
+    for name, req in cases.items():
+        c = ts.code_checks(req)
+        fw = c["framework"]
+        check(f"framework feasible and passes the validator: {name}",
+              fw["rows"] and not fw["unplaced"] and fw["self_check"] == [], str(fw["self_check"] or fw["unplaced"]))
+        starts = [r["start"] for rows in fw["rows"].values() for r in rows if "floor walk" in r["task"].lower()]
+        rows = [r for rs in fw["rows"].values() for r in rs]
+        check(f"framework: floor walk in every period, 30-minute zone clean, orientations at requested times: {name}",
+              all(any(a <= t < b for t in starts) for a, b in c["floor_walk_periods"])
+              and any("zone clean" in r["task"].lower() and r["end"] - r["start"] == 30 for r in rows)
+              and all(any(r["start"] == t and "orientation" in r["task"].lower() for r in rows)
+                      for t in c["orientation_times"] if c["start_min"] <= t < c["end_min"]))
+    c1 = ts.code_checks(cases[samples[0]])
+    check("framework leaves at least 25% open time for member service when standard times fit (sample 01)",
+          c1["framework"]["times"] == "standard"
+          and all(s["percent_of_shift"] >= sp.MEMBER_SERVICE_TARGET_PERCENT for s in c1["framework"]["member_service"].values()),
+          str(c1["framework"]["member_service"]))
+    c2 = ts.code_checks(cases[samples[1]])
+    fw2 = c2["framework"]
+    check("sample 02: standard times do not fit, shortened P3 times used, both orientations kept, open time left",
+          fw2["times"] == "shortened" and fw2["member_service"]["Attendant 1"]["minutes"] > 0
+          and sum("orientation" in r["task"].lower() for r in fw2["rows"]["Attendant 1"]) == 2
+          and c2["alerts"] == [], str(fw2["member_service"]))
+    c3 = ts.code_checks(cases[samples[2]])
+    rows3 = [r["task"] for rs in c3["framework"]["rows"].values() for r in rs]
+    check("sample 03: repair request becomes P1 reporting steps, no repair row",
+          any("reporting steps" in t for t in rows3) and not any(re.search(r"(?i)repair|fix", t) for t in rows3))
+    c0 = ts.code_checks(ts.normalize_request({"date": "2026-12-07", "shift": "Morning", "attendants": 0})[0])
+    check("zero attendants: no framework rows", c0["framework"]["rows"] == {})
+    over = ts.code_checks(ts.normalize_request({"date": "2026-12-07", "shift": "Morning", "attendants": 1,
+        "priority_tasks": ["Deep clean rowers", "Set up kettlebell area", "Clean mirrors", "Move benches"]})[0])
+    check("flexible tasks that do not fit are not placed and raise a [WORKLOAD] alert; required routine work stays",
+          over["framework"]["unplaced"] and any("could not fit" in a for a in over["alerts"])
+          and not any("Floor walk" in u or "zone clean" in u for u in over["framework"]["unplaced"]),
+          str(over["framework"]["unplaced"]))
+    msg = ts.build_user_message(cases[samples[1]], c2, [])
+    check("framework is in the prompt with its rows, workload numbers and open time",
+          "<schedule_framework>" in msg and "| 10:00 AM | 10:30 AM | Equipment orientation" in msg
+          and "Attendant 1: 220 minutes scheduled, 92% of shift time" in msg and "member service" in msg)
+    prompt = ts.PROMPT_FILE.read_text(encoding="utf-8")
+    check("system prompt tells the model to copy the framework rows and not fill open time",
+          "Build Schedule by Attendant from <schedule_framework>" in prompt and "do not fill the open time" in prompt)
+    fw_sheet = sp.as_sheet(fw2, c2)
+    w = warnings_for(GOOD_MORNING.replace("| 9:25 AM | 9:35 AM | Restocking check |", "| 9:25 AM | 9:55 AM | Restocking check |"),
+                     samples[1])
+    check("stretched restocking check (30 minutes) is flagged", any("Restocking check' is 30 minutes" in x for x in w), str(w))
+    check("framework rendered as a sheet has no schedule warnings", sc.validate_schedule(fw_sheet, c2)[0] == [])
 
 
 class FakeMessages:

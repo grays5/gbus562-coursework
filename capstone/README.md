@@ -13,8 +13,10 @@ The proposal is in `proposal.md`.
   - missing hourly floor walks
   - wrong workload percentages
   - `~` breaking the Markdown
-- **December 3:** the prompt, two policy documents and the code facts were made more explicit, and deterministic schedule validation was added (`schedule_checks.py`). Offline checks pass 76 of 76, with no API calls (`checks/offline-checks.txt`).
-- **Next:** the improved version has not been retested live yet. The writeup and any business case figures will follow after genuine retesting.
+- **December 3:** the prompt, two policy documents and the code facts were made more explicit, and deterministic schedule validation was added (`schedule_checks.py`). Offline checks passed 76 of 76 at that point.
+- **December 3 retest (run 11 in the log):** both orientations were kept, there were no overlaps and the workload math was correct. The validator still flagged a missing 11:00 AM to 12:00 PM floor walk and a 15-minute zone clean, and the draft filled 100% of the shift with stretched tasks (a 50-minute restocking check, a 35-minute organizing round).
+- **December 3 fix:** the schedule skeleton is now calculated in code (`schedule_plan.py`) and given to the model. Fixed blocks (procedures, Shift Handoff Note, requested orientations, breaks) and required routine tasks are reserved first, then flexible priority tasks; the rest is left open for member service. When the standard RT-01 times do not fit or leave less than 25% open time, shortened P3 times are used, as PG-03 allows (the shortened lengths are the tool's assumption, shown to the supervisor). Validation now also flags a wipe-down, restocking check or organizing round longer than its RT-01 time. Offline checks pass 103 of 103.
+- **Next:** the framework version has not been retested live yet. The writeup and any business case figures will follow after genuine retesting.
 
 ## What it does
 
@@ -61,6 +63,7 @@ The proposal is in `proposal.md`.
 | File | Purpose |
 |---|---|
 | `task_sheet.py` | Core logic, shared by every interface: validation, guardrail, code checks, Chroma RAG, the Claude call, output checks, run log. Also a command-line tool. |
+| `schedule_plan.py` | Builds a feasible schedule framework in code (fixed blocks and routine tasks first, flexible tasks after, open time for member service) and checks it with the validator. |
 | `schedule_checks.py` | Deterministic schedule validation: time format, overlaps, floor walks, durations, orientations, breaks and workload arithmetic. |
 | `app.py` | Streamlit interface (form, draft view, download button). |
 | `colab_capstone.ipynb` | Google Colab notebook (for iPad). It uses the same core function. |

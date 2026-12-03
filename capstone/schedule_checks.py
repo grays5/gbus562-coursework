@@ -6,7 +6,9 @@ The model writes the sheet in Markdown. This module parses its tables and checks
   [OVERLAP]      no attendant has two tasks at the same time
   [FLOOR WALK]   a floor walk starts in every 60-minute period of the shift (RT-01)
   [DURATION]     standard task times: orientation 30, floor walk 10, zone clean 30, break 30,
-                 Shift Handoff Note up to 15 minutes ending at the shift end (RT-01, ES-04, SB-05)
+                 Shift Handoff Note up to 15 minutes ending at the shift end (RT-01, ES-04, SB-05);
+                 a wipe-down of high-touch surfaces, restocking check or organizing round no longer
+                 than its RT-01 time (15, 10 and 15 minutes; PG-03 allows them to be shortened)
   [ORIENTATION]  every requested orientation is scheduled at its requested time, and with one
                  attendant orientations start at least 60 minutes apart (PG-03)
   [BREAK]        breaks appear only when required, last 30 minutes, fall between hour 2 and 4,
@@ -28,6 +30,7 @@ ORIENTATION_MINUTES = 30
 ZONE_CLEAN_MINUTES = 30
 BREAK_MINUTES = 30
 HANDOFF_MAX_MINUTES = 15
+ROUTINE_MAX_MINUTES = {"wipe-down": 15, "restocking check": 10, "organizing round": 15}  # RT-01 standard times
 MAX_SHARE_PERCENT = 60
 MINUTE_TOLERANCE = 5
 PERCENT_TOLERANCE = 2
@@ -189,6 +192,18 @@ def kind_of(row):
     return "other"
 
 
+def routine_kind(task):
+    """RT-01 routine tasks with a standard time that may be shortened but not stretched."""
+    task = task.lower()
+    if "high-touch" in task or re.search(r"\bwipe-down of\b", task):
+        return "wipe-down"
+    if re.search(r"\brestock\w*\s+check", task):
+        return "restocking check"
+    if "organizing round" in task:
+        return "organizing round"
+    return None
+
+
 def _span(row):
     return f"{fmt_time(row['start'])} to {fmt_time(row['end'])}" if row["end"] is not None else fmt_time(row["start"])
 
@@ -307,6 +322,10 @@ def validate_schedule(text, facts):
         if expected and minutes != expected:
             warnings.append(f"[DURATION] {name}: '{r['task'][:50]}' is {minutes} minutes; the policy time is "
                             f"{expected} minutes.")
+        routine = routine_kind(r["task"]) if kind == "other" else None
+        if routine and minutes > ROUTINE_MAX_MINUTES[routine]:
+            warnings.append(f"[DURATION] {name}: '{r['task'][:50]}' is {minutes} minutes; the RT-01 time for a "
+                            f"{routine} is {ROUTINE_MAX_MINUTES[routine]} minutes.")
         if kind == "handoff" and (minutes > HANDOFF_MAX_MINUTES or r["end"] != end):
             warnings.append(f"[DURATION] {name}: the Shift Handoff Note ({_span(r)}) must take up to "
                             f"{HANDOFF_MAX_MINUTES} minutes and end at {fmt_time(end)}.")
@@ -314,8 +333,10 @@ def validate_schedule(text, facts):
     # Requested orientations
     orient = sorted({r["start"] for _, r in all_rows if kind_of(r) == "orientation"})
     if not code_workload:  # without a code WORKLOAD alert, every requested orientation must be kept
-        if len(orient) < facts["orientations_requested"]:
-            warnings.append(f"[ORIENTATION] {facts['orientations_requested']} orientation(s) were requested but "
+        # an orientation requested outside the shift already has a [CONFLICT] alert and cannot be scheduled
+        outside = sum(1 for t in facts["orientation_times"] if not start <= t < end)
+        if len(orient) < facts["orientations_requested"] - outside:
+            warnings.append(f"[ORIENTATION] {facts['orientations_requested'] - outside} orientation(s) were requested but "
                             f"{len(orient)} are scheduled, and the code found no workload reason to drop any.")
         for t in facts["orientation_times"]:
             if start <= t < end and t not in orient:
