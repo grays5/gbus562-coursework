@@ -413,7 +413,7 @@ def main():
     check("every document is labelled FICTIONAL",
           all("FICTIONAL DOCUMENT" in d.read_text(encoding="utf-8") for d in docs))
     scanned = [p for p in ts.CAPSTONE_DIR.rglob("*") if p.is_file() and p.suffix in {".md", ".txt", ".json", ".py", ".ipynb"}
-               and "chroma" not in p.parts and p.name not in {"proposal.md", "check_offline.py", "offline-checks.txt"}]
+               and "chroma" not in p.parts and p.name not in {"proposal.md", "writeup.md", "check_offline.py", "offline-checks.txt"}]
     check("no 'YMCA' in the tool's data, prompts or code",
           not any("ymca" in p.read_text(encoding="utf-8").lower() for p in scanned))
     check("no API key text in capstone files",

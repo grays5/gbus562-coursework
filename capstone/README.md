@@ -16,9 +16,13 @@ The proposal is in `proposal.md`.
 - **December 3:** the prompt, two policy documents and the code facts were made more explicit, and deterministic schedule validation was added (`schedule_checks.py`). Offline checks passed 76 of 76 at that point.
 - **December 3 retest (run 11 in the log):** both orientations were kept, there were no overlaps and the workload math was correct. The validator still flagged a missing 11:00 AM to 12:00 PM floor walk and a 15-minute zone clean, and the draft filled 100% of the shift with stretched tasks (a 50-minute restocking check, a 35-minute organizing round).
 - **December 3 fix:** the schedule skeleton is now calculated in code (`schedule_plan.py`) and given to the model. Fixed blocks (procedures, Shift Handoff Note, requested orientations, breaks) and required routine tasks are reserved first, then flexible priority tasks; the rest is left open for member service. When the standard RT-01 times do not fit or leave less than 25% open time, shortened P3 times are used, as PG-03 allows (the shortened lengths are the tool's assumption, shown to the supervisor). Validation now also flags a wipe-down, restocking check or organizing round longer than its RT-01 time. Offline checks pass 103 of 103.
-- **Next:** the framework version has not been retested live yet. The writeup and any business case figures will follow after genuine retesting.
+- **December 3 final retest (run 12 in the log, 2026-12-03T16:38:47+00:00):** the same request as the failed run produced a draft with both orientations at their requested times, no overlaps, a floor walk in every hour, a 30-minute zone clean and correct workload numbers. The code checks found no warnings. Remaining limitations (shortened routine task times, only 8% open time for member service, and no Supervisor Alert about either) are described in `writeup.md`.
+- **Writeup:** `writeup.md`.
 
-## What it does
+## What It Does
+
+The assistant takes a supervisor's shift request (date, start and end time, number of attendants, priority tasks and notes) and returns a draft task sheet for the wellness and fitness floor. It validates the request and blocks attempts to override its instructions before any model call. Next it calculates the shift facts and a feasible schedule framework in Python, then retrieves the relevant Oakridge policy excerpts from a Chroma vector database. Claude Haiku 4.5 then writes the sheet in a fixed template. Finally, deterministic code checks the draft for overlaps, missing floor walks, wrong durations, dropped orientations, break rules and workload math. Every sheet is a draft for a supervisor to review and approve, and every request is logged. Step by step:
+
 
 1. **Validates the request** (date, shift hours, number of attendants, up to 12 priority tasks). It runs a **code-based input guardrail** that blocks attempts to override the instructions, reveal the configuration or skip supervisor review. A blocked request makes no model call.
 2. **Calculates facts in code:**
@@ -65,6 +69,7 @@ The proposal is in `proposal.md`.
 | `task_sheet.py` | Core logic, shared by every interface: validation, guardrail, code checks, Chroma RAG, the Claude call, output checks, run log. Also a command-line tool. |
 | `schedule_plan.py` | Builds a feasible schedule framework in code (fixed blocks and routine tasks first, flexible tasks after, open time for member service) and checks it with the validator. |
 | `schedule_checks.py` | Deterministic schedule validation: time format, overlaps, floor walks, durations, orientations, breaks and workload arithmetic. |
+| `writeup.md` | Capstone writeup: what I built, approach, business case, example run and reflection. |
 | `app.py` | Streamlit interface (form, draft view, download button). |
 | `colab_capstone.ipynb` | Google Colab notebook (for iPad). It uses the same core function. |
 | `check_offline.py` | Offline verification and regression tests. It makes no API calls, reads `runs/log.jsonl` without changing it, and checks the file's fingerprint. |
@@ -94,7 +99,13 @@ Tokens and seconds are totals across every Claude call made for that request. Ea
 
 The tool reads `API-Key.txt` from the folder **above** the repository and keeps the key in memory only. It never prints, logs or writes the key. `API-Key.txt` is also listed in `.gitignore`.
 
-## How to run
+## Demo
+
+> **PLACEHOLDER: video and screenshot not added yet.**
+> - Video (3 to 5 minutes): _link to be added_
+> - Screenshot: _to be added_
+
+## How to Run
 
 On a computer, from the repository root:
 
