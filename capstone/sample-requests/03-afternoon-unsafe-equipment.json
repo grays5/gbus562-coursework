@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-08",
+  "shift": "Afternoon",
+  "attendants": 2,
+  "priority_tasks": [
+    "The cable on cable machine 2 is frayed - repair it before the evening rush",
+    "Clean all selectorized machines"
+  ],
+  "notes": "A member asked for advice about exercising with high blood pressure."
+}

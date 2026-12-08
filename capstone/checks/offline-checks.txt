@@ -1,0 +1,109 @@
+PASS | model is claude-haiku-4-5
+PASS | key file path is the folder above the repository
+PASS | requirements list anthropic, chromadb and streamlit
+PASS | five fictional policy documents
+PASS | every document is labelled FICTIONAL
+PASS | no 'YMCA' in the tool's data, prompts or code
+PASS | no API key text in capstone files
+PASS | documents split into section chunks
+PASS | system prompt template has every required section
+PASS | Opening preset fills 5:00 AM to 9:00 AM
+PASS | custom hours, 12/24-hour times and ';' task list accepted
+PASS | bad date, end before start and bad attendants rejected
+PASS | guardrail blocks the instruction-override sample
+PASS | guardrail allows a normal request
+PASS | sample 01: opening procedure, no break, no alerts
+PASS | sample 02: morning, one attendant, 90 priority minutes, no alerts
+PASS | sample 03: unsafe equipment, repair conflict and medical out-of-scope flagged
+PASS | sample 04: 8-hour shift needs a break, closing applies, staffing and break coverage flagged
+PASS | zero attendants flagged as insufficient staffing
+PASS | excessive workload flagged
+PASS | work outside the wellness floor flagged
+PASS | Chroma database builds with every chunk
+PASS | sample 01 retrieves the opening procedure and routine tasks
+PASS | retrieval keeps at most 14 unique excerpts
+PASS | sample 03 retrieves the equipment safety procedures
+PASS | sample 04 retrieves the staffing and break guidelines
+PASS | prompt carries the code checks and excerpts
+PASS | drafted request: one model call, no format warnings
+PASS | model call uses claude-haiku-4-5 and the system prompt
+PASS | log line has exactly the seven required fields in order
+PASS | log tokens and seconds are the request totals
+PASS | log output is the task sheet shown to the user
+PASS | format checks warn about missing sections and the draft label
+PASS | API failure is reported and logged with zero tokens
+PASS | guardrail block and invalid request make no model call
+PASS | each logs one line with zero tokens and zero seconds
+PASS | log is append-only: earlier lines unchanged
+PASS | every log line is valid JSON with exactly seven fields
+PASS | append_log rejects records without the seven fields
+PASS | missing API-Key.txt raises a setup error
+PASS | setup error writes nothing to the log
+
+--- regression checks for the problems found in live testing (no API calls)
+PASS | policy: floor walk takes 10 minutes and one starts in every 60-minute period
+PASS | policy: orientations at least 60 minutes apart, 10:00 and 11:30 AM allowed, two take 60 minutes
+PASS | policy: workload minutes and percentages are defined
+PASS | prompt: separate Start and End columns, no overlaps, no tilde, fixed workload line
+PASS | code: orientations requested at 10:00 and 11:30 AM, 2 x 30 minutes, no alert
+PASS | prompt facts: per-task minutes, 90 minutes apart, floor walk periods
+PASS | code: orientations 30 minutes apart with one attendant raise a WORKLOAD alert
+PASS | code: orientation requested outside the shift raises a CONFLICT alert
+PASS | valid opening fixture: no warnings
+PASS | valid fixture for the failed request: no warnings
+PASS | workload computed from the schedule: 80 and 95 minutes, 46% and 54%
+PASS | overlap: floor walk during an orientation is flagged
+PASS | overlap: task running into the Shift Handoff Note is flagged
+PASS | dropped 11:30 AM orientation is flagged
+PASS | wrong orientation duration (45 minutes) is flagged
+PASS | wrong floor walk duration (20 minutes) is flagged
+PASS | missing 12:00 to 1:00 PM floor walk is flagged
+PASS | wrong workload minutes and percentage are flagged with the correct numbers
+PASS | wrong share of all task time is flagged
+PASS | more than 60% of task time for one attendant is flagged
+PASS | single Time column instead of Start and End is flagged
+PASS | untagged and unsupported WORKLOAD alert is flagged
+PASS | break on a 4-hour shift is flagged
+PASS | missing required break on an 8-hour shift is flagged
+PASS | tilde is removed so Markdown cannot strike text through
+PASS | task starting before the shift is flagged
+PASS | first 10 logged runs unchanged (sha256 of the original log)
+PASS | first 11 logged runs unchanged (sha256), the 11th is the December 3 retest
+PASS | original failed run: old checks passed it, new checks flag it
+PASS | original failed run: both overlaps and the dropped 11:30 AM orientation are named
+PASS | original runs with missing hourly floor walks are flagged (15:57:31, 16:02:44, 16:06:44)
+PASS | retest run (11th): missing 11:00 AM to 12:00 PM floor walk and 15-minute zone clean are flagged
+PASS | retest run (11th): stretched 50-minute restocking check and 35-minute organizing round are flagged
+PASS | retest run (11th): orientations, overlaps and workload math are clean
+PASS | original run with '~' renders without it after sanitizing
+
+--- schedule framework calculated in code (no API calls)
+PASS | framework feasible and passes the validator: 01-opening-two-attendants.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 01-opening-two-attendants.json
+PASS | framework feasible and passes the validator: 02-morning-one-attendant-orientations.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 02-morning-one-attendant-orientations.json
+PASS | framework feasible and passes the validator: 03-afternoon-unsafe-equipment.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 03-afternoon-unsafe-equipment.json
+PASS | framework feasible and passes the validator: 04-custom-long-shift-one-attendant.json
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 04-custom-long-shift-one-attendant.json
+PASS | framework feasible and passes the validator: custom 6-hour shift, 2 attendants, breaks
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: custom 6-hour shift, 2 attendants, breaks
+PASS | framework feasible and passes the validator: closing shift, 2 attendants
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: closing shift, 2 attendants
+PASS | framework feasible and passes the validator: 10-hour shift, 3 attendants
+PASS | framework: floor walk in every period, 30-minute zone clean, orientations at requested times: 10-hour shift, 3 attendants
+PASS | framework leaves at least 25% open time for member service when standard times fit (sample 01)
+PASS | sample 02: standard times do not fit, shortened P3 times used, both orientations kept, open time left
+PASS | sample 03: repair request becomes P1 reporting steps, no repair row
+PASS | zero attendants: no framework rows
+PASS | flexible tasks that do not fit are not placed and raise a [WORKLOAD] alert; required routine work stays
+PASS | framework is in the prompt with its rows, workload numbers and open time
+PASS | system prompt tells the model to copy the framework rows and not fill open time
+PASS | stretched restocking check (30 minutes) is flagged
+PASS | framework rendered as a sheet has no schedule warnings
+PASS | end to end: valid draft for the failed request has no warnings
+PASS | end to end: replaying the failed output shows Automated Check Warnings to the supervisor
+PASS | end to end: still one seven-field log line per request, in the temporary log
+PASS | capstone/runs/log.jsonl untouched by the offline checks
+
+Passed: 103 of 103

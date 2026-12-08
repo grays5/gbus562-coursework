@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-07",
+  "shift": "Morning",
+  "attendants": 1,
+  "priority_tasks": [
+    "Equipment orientation for a new member at 10:00 AM",
+    "Equipment orientation for a new member at 11:30 AM",
+    "Organize the dumbbell rack"
+  ],
+  "notes": ""
+}
