@@ -104,8 +104,9 @@ The tool reads `API-Key.txt` from the folder **above** the repository and keeps 
 
 Demo video (3 to 5 minutes): [Wellness Task Sheet Assistant demo on YouTube](https://youtu.be/f8xI5Nepo-Q)
 
-> **Screenshot pending:** `demo-screenshot.png` has not been added to this folder yet. Once it is, this line will be replaced with:
-> `![Wellness Task Sheet Assistant demo screenshot](demo-screenshot.png)`
+Workflow diagram (the order of execution in `task_sheet.generate_task_sheet()`):
+
+![Wellness Task Sheet Assistant workflow diagram](workflow-diagram.png)
 
 ## How to Run
 
