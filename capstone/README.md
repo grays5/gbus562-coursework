@@ -18,6 +18,7 @@ The proposal is in `proposal.md`.
 - **December 3 fix:** the schedule skeleton is now calculated in code (`schedule_plan.py`) and given to the model. Fixed blocks (procedures, Shift Handoff Note, requested orientations, breaks) and required routine tasks are reserved first, then flexible priority tasks; the rest is left open for member service. When the standard RT-01 times do not fit or leave less than 25% open time, shortened P3 times are used, as PG-03 allows (the shortened lengths are the tool's assumption, shown to the supervisor). Validation now also flags a wipe-down, restocking check or organizing round longer than its RT-01 time. Offline checks pass 103 of 103.
 - **December 3 final retest (run 12 in the log, 2026-12-03T16:38:47+00:00):** the same request as the failed run produced a draft with both orientations at their requested times, no overlaps, a floor walk in every hour, a 30-minute zone clean and correct workload numbers. The code checks found no warnings. Remaining limitations (shortened routine task times, only 8% open time for member service, and no Supervisor Alert about either) are described in `writeup.md`.
 - **Writeup:** `writeup.md`.
+- **Demo:** the video is linked under Demo below.
 
 ## What It Does
 
@@ -101,9 +102,10 @@ The tool reads `API-Key.txt` from the folder **above** the repository and keeps 
 
 ## Demo
 
-> **PLACEHOLDER: video and screenshot not added yet.**
-> - Video (3 to 5 minutes): _link to be added_
-> - Screenshot: _to be added_
+Demo video (3 to 5 minutes): [Wellness Task Sheet Assistant demo on YouTube](https://youtu.be/f8xI5Nepo-Q)
+
+> **Screenshot pending:** `demo-screenshot.png` has not been added to this folder yet. Once it is, this line will be replaced with:
+> `![Wellness Task Sheet Assistant demo screenshot](demo-screenshot.png)`
 
 ## How to Run
 
